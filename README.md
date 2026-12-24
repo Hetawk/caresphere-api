@@ -1,5 +1,8 @@
 # CareSphere API — short guide
 
+![Home page screenshot](docs/screenshot.jpg)
+
+
 CareSphere API is a FastAPI backend for member & messaging workflows. This README shows the quick start and CI commands; details live in the `Docs/` folder in other repositories.
 
 ## Quick start (local)
