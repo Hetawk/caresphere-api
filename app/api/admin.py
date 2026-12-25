@@ -57,11 +57,11 @@ class UsersListResponse(BaseModel):
 @router.get("/users")
 async def list_users(
     db: Session = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user)
+    current_user: User = Depends(deps.require_roles(UserRole.SUPER_ADMIN))
 ):
     """
     List all users in the system.
-    Requires authentication.
+    Requires the SUPER_ADMIN role.
     """
     # Eager load organization memberships with related data
     users = db.query(User).options(
@@ -117,11 +117,11 @@ async def update_user(
     user_id: str,
     payload: UpdateUserRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user)
+    current_user: User = Depends(deps.require_roles(UserRole.SUPER_ADMIN))
 ):
     """
     Update user details.
-    Requires authentication.
+    Requires the SUPER_ADMIN role.
     """
     target_user = db.get(User, user_id)
 
@@ -164,11 +164,11 @@ async def update_user(
 async def delete_user(
     user_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user)
+    current_user: User = Depends(deps.require_roles(UserRole.SUPER_ADMIN))
 ):
     """
     Delete a user and handle all related records.
-    Requires authentication.
+    Requires the SUPER_ADMIN role.
 
     This endpoint will:
     - Delete user's sender profiles
@@ -273,13 +273,11 @@ async def delete_user(
 async def promote_user(
     payload: PromoteUserRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(deps.get_current_user)
+    current_user: User = Depends(deps.require_roles(UserRole.SUPER_ADMIN))
 ):
     """
-    Promote a user to admin role.
-
-    This endpoint allows any authenticated user to promote ANY user (including themselves)
-    to admin during initial setup. In production, add proper authorization checks.
+    Change a user's role.
+    Requires the SUPER_ADMIN role.
     """
     # Find target user
     target_user = db.query(User).filter(User.email == payload.email).first()
@@ -307,43 +305,3 @@ async def promote_user(
     )
 
     return responses.success_response(response.model_dump())
-
-
-@router.get("/bootstrap-admin")
-async def bootstrap_admin(
-    db: Session = Depends(get_db)
-):
-    """
-    Bootstrap endpoint to promote admin@jinanicf.com to super_admin.
-    This is a one-time setup endpoint that requires no authentication.
-    Just visit this URL in your browser to activate.
-    """
-    target_email = "admin@jinanicf.com"
-
-    # Find target user
-    target_user = db.query(User).filter(User.email == target_email).first()
-
-    if not target_user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"User with email {target_email} not found. Please register first."
-        )
-
-    # Update to super admin
-    old_role = target_user.role
-    target_user.role = UserRole.SUPER_ADMIN
-    target_user.email_verified = True
-    target_user.status = UserStatus.ACTIVE
-
-    db.commit()
-    db.refresh(target_user)
-
-    logger.info(
-        f"Bootstrap: Promoted {target_user.email} from {old_role} to SUPER_ADMIN")
-
-    return responses.success_response({
-        "message": f"Successfully promoted {target_user.email} to SUPER_ADMIN",
-        "email": target_user.email,
-        "role": target_user.role,
-        "oldRole": old_role
-    })

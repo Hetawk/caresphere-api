@@ -16,11 +16,10 @@ from app.utils import security
 from app.utils.exceptions import AuthenticationError, ConflictError, ValidationError
 
 
-def create_user(db: Session, payload: UserCreate, *, role: UserRole = UserRole.ADMIN) -> User:
+def create_user(db: Session, payload: UserCreate, *, role: UserRole = UserRole.MEMBER) -> User:
     """Create a new user enforcing unique email constraint.
 
-    Default role is ADMIN to allow full access to app features.
-    For production, consider a more granular role assignment flow.
+    New accounts get the lowest role; a SUPER_ADMIN grants anything higher.
     """
     user = User(
         email=payload.email.lower(),
@@ -196,7 +195,6 @@ def generate_registration_verification_code(db: Session, email: str) -> str:
 
     # Generate 6-digit code
     code = ''.join([str(secrets.randbelow(10)) for _ in range(6)])
-    logger.info(f"[AUTH_SERVICE] Generated code: {code}")
 
     # Check if email is already registered
     existing_user = db.query(User).filter(User.email == email.lower()).first()
@@ -282,7 +280,7 @@ def complete_registration_with_verification(db: Session, email: str, code: str, 
     user.verification_token_hash = None
     user.email_verified = True
     user.status = UserStatus.ACTIVE
-    user.role = UserRole.ADMIN  # Default role for new registrations
+    user.role = UserRole.MEMBER  # Lowest role; higher ones are granted
     user.updated_at = datetime.utcnow()
 
     db.commit()
